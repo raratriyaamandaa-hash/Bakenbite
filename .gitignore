@@ -58,3 +58,33 @@ key.properties
 
 # Local IDE settings
 .vscode/
+
+# Flutter generated files
+**/.dart_tool/
+**/build/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/ephemeral/
+
+# Flutter backup files
+**/_backup_*/
+**/lib_backup_sebelum_revisi/
+
+# Laravel environment and secrets
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Laravel dependencies and generated files
+backend/vendor/
+backend/node_modules/
+backend/bootstrap/cache/*.php
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/storage/logs/*
+backend/database/*.sqlite
+
+# IDE files
+.idea/
+.vscode/
