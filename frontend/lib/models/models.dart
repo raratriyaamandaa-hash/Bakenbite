@@ -33,14 +33,31 @@ class Produk {
   final int id;
   final String nama;
   final double harga;
+  final String kategori;
+  final String? deskripsi;
+  final bool tersedia;
+  final int terjual;
 
-  const Produk({required this.id, required this.nama, required this.harga});
+  const Produk({
+    required this.id,
+    required this.nama,
+    required this.harga,
+    this.kategori = '',
+    this.deskripsi,
+    this.tersedia = true,
+    this.terjual = 0,
+  });
 
   factory Produk.fromJson(Map<String, dynamic> j) => Produk(
-        id: parseInt(j['id_produk']),
-        nama: (j['nama_produk'] ?? '').toString(),
-        harga: parseNum(j['harga']),
-      );
+    id: parseInt(j['id_produk']),
+    nama: (j['nama_produk'] ?? '').toString(),
+    harga: parseNum(j['harga']),
+    kategori: (j['kategori'] ?? '').toString(),
+    deskripsi: j['deskripsi']?.toString(),
+    tersedia:
+        j['tersedia'] == true || j['tersedia'] == 1 || j['tersedia'] == '1',
+    terjual: parseInt(j['terjual']),
+  );
 }
 
 class SaleItem {
@@ -126,11 +143,11 @@ class Expense {
   });
 
   factory Expense.fromJson(Map<String, dynamic> j) => Expense(
-        id: parseInt(j['id_pengeluaran']),
-        tanggal: parseDate(j['tanggal_pengeluaran']),
-        kategori: (j['kategori'] ?? 'Lainnya').toString(),
-        total: parseNum(j['total_jumlah']),
-      );
+    id: parseInt(j['id_pengeluaran']),
+    tanggal: parseDate(j['tanggal_pengeluaran']),
+    kategori: (j['kategori'] ?? 'Lainnya').toString(),
+    total: parseNum(j['total_jumlah']),
+  );
 }
 
 /// Satu baris produk yang dipilih saat mencatat penjualan.
@@ -165,4 +182,103 @@ class Txn {
     required this.subtitle,
     required this.amount,
   });
+}
+
+class PesananItem {
+  final int id;
+  final int produkId;
+  final String namaProduk;
+  final int jumlah;
+  final double hargaSatuan;
+  final double subtotal;
+  final String? catatan;
+
+  const PesananItem({
+    required this.id,
+    required this.produkId,
+    required this.namaProduk,
+    required this.jumlah,
+    required this.hargaSatuan,
+    required this.subtotal,
+    this.catatan,
+  });
+
+  factory PesananItem.fromJson(Map<String, dynamic> j) {
+    return PesananItem(
+      id: parseInt(j['id_item']),
+      produkId: parseInt(j['id_produk']),
+      namaProduk: (j['nama_produk'] ?? '-').toString(),
+      jumlah: parseInt(j['jumlah']),
+      hargaSatuan: parseNum(j['harga_satuan']),
+      subtotal: parseNum(j['subtotal']),
+      catatan: j['catatan']?.toString(),
+    );
+  }
+}
+
+class Pesanan {
+  final int id;
+  final String namaPemesan;
+  final String noWa;
+  final String pengambilan;
+  final String? alamat;
+  final DateTime? jadwal;
+  final String metodeBayar;
+  final String status;
+  final bool sudahDibayar;
+  final double subtotal;
+  final double? ongkir;
+  final double? total;
+  final String? catatan;
+  final List<PesananItem> items;
+
+  const Pesanan({
+    required this.id,
+    required this.namaPemesan,
+    required this.noWa,
+    required this.pengambilan,
+    this.alamat,
+    this.jadwal,
+    required this.metodeBayar,
+    required this.status,
+    required this.sudahDibayar,
+    required this.subtotal,
+    this.ongkir,
+    this.total,
+    this.catatan,
+    required this.items,
+  });
+
+  factory Pesanan.fromJson(Map<String, dynamic> j) {
+    final rawItems = j['items'];
+    final items = <PesananItem>[];
+
+    if (rawItems is List) {
+      for (final item in rawItems) {
+        if (item is Map) {
+          items.add(PesananItem.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+    }
+
+    return Pesanan(
+      id: parseInt(j['id_pesanan']),
+      namaPemesan: (j['nama_pemesan'] ?? '').toString(),
+      noWa: (j['no_wa'] ?? '').toString(),
+      pengambilan: (j['pengambilan'] ?? '').toString(),
+      alamat: j['alamat']?.toString(),
+      jadwal: DateTime.tryParse(j['jadwal']?.toString() ?? ''),
+      metodeBayar: (j['metode_bayar'] ?? '').toString(),
+      status: (j['status'] ?? 'menunggu').toString(),
+      sudahDibayar:
+          j['sudah_dibayar'] == true ||
+          j['sudah_dibayar'] == 1 ||
+          j['sudah_dibayar'] == '1',
+      subtotal: parseNum(j['subtotal']),
+      ongkir: j['ongkir'] == null ? null : parseNum(j['ongkir']),
+      total: j['total'] == null ? null : parseNum(j['total']),
+      catatan: j['catatan']?.toString(),
+      items: items,
+    );
+  }
 }

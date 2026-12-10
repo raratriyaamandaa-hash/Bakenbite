@@ -20,11 +20,28 @@ class Penjualan extends Model
 
     public function detailPenjualan()
     {
-        return $this->hasMany(DetailPenjualan::class, 'id_penjualan', 'id_penjualan');
+        return $this->hasMany(
+            DetailPenjualan::class,
+            'id_penjualan',
+            'id_penjualan'
+        );
     }
 
     public function pengeluaran()
     {
-        return $this->hasMany(Pengeluaran::class, 'id_penjualan', 'id_penjualan');
+        return $this->hasMany(
+            Pengeluaran::class,
+            'id_penjualan',
+            'id_penjualan'
+        );
+    }
+
+    public function pesanan()
+    {
+        return $this->hasOne(
+            Pesanan::class,
+            'id_penjualan',
+            'id_penjualan'
+        );
     }
 }

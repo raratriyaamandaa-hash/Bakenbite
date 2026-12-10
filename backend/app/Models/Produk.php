@@ -15,10 +15,22 @@ class Produk extends Model
     protected $fillable = [
         'nama_produk',
         'harga',
+        'kategori',
+        'deskripsi',
+        'tersedia',
+    ];
+
+    protected $casts = [
+        'harga' => 'decimal:2',
+        'tersedia' => 'boolean',
     ];
 
     public function detailPenjualan()
     {
-        return $this->hasMany(DetailPenjualan::class, 'id_produk', 'id_produk');
+        return $this->hasMany(
+            DetailPenjualan::class,
+            'id_produk',
+            'id_produk'
+        );
     }
 }

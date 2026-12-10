@@ -5,7 +5,9 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 
 class CustomerAuthScreen extends StatefulWidget {
-  const CustomerAuthScreen({super.key});
+  const CustomerAuthScreen({super.key, this.initialIsLogin = true});
+
+  final bool initialIsLogin;
 
   @override
   State<CustomerAuthScreen> createState() => _CustomerAuthScreenState();
@@ -15,19 +17,17 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _namaController = TextEditingController();
-  final _emailController = TextEditingController();
+  final _noWaController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  bool _isLogin = true;
+  late bool _isLogin = true;
   bool _isLoading = false;
   bool _showPassword = false;
 
   @override
-  void dispose() {
-    _namaController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _isLogin = widget.initialIsLogin;
   }
 
   Future<void> _submit() async {
@@ -40,28 +40,28 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
 
       if (_isLogin) {
         response = await ApiService.loginPelanggan(
-          email: _emailController.text.trim(),
+          noWa: _noWaController.text.trim(),
           password: _passwordController.text,
         );
       } else {
         response = await ApiService.registerPelanggan(
-          name: _namaController.text.trim(),
-          email: _emailController.text.trim(),
+          nama: _namaController.text.trim(),
+          noWa: _noWaController.text.trim(),
           password: _passwordController.text,
         );
       }
 
-      final pelanggan = response['pelanggan'] as Map<String, dynamic>?;
+      final pelanggan = response['pelanggan'];
       final token = response['token']?.toString();
 
-      if (pelanggan == null || token == null || token.isEmpty) {
+      if (pelanggan is! Map || token == null || token.isEmpty) {
         throw ApiException('Data autentikasi dari server tidak lengkap.');
       }
 
       await AuthService.simpanSesi(
         token: token,
-        name: pelanggan['name']?.toString() ?? '',
-        email: pelanggan['email']?.toString() ?? '',
+        name: pelanggan['nama']?.toString() ?? '',
+        noWa: pelanggan['no_wa']?.toString() ?? '',
       );
 
       if (!mounted) return;
@@ -115,7 +115,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                   Text(
                     _isLogin
                         ? 'Selamat Datang Kembali!'
-                        : 'Buat Akun Bake N’ Bite',
+                        : 'Buat Akun Bake N\' Bite',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 23,
@@ -143,8 +143,7 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                         prefixIcon: Icon(Icons.person_outline),
                       ),
                       validator: (value) {
-                        if (!_isLogin &&
-                            (value == null || value.trim().isEmpty)) {
+                        if (value == null || value.trim().isEmpty) {
                           return 'Nama lengkap wajib diisi';
                         }
                         return null;
@@ -154,20 +153,19 @@ class _CustomerAuthScreenState extends State<CustomerAuthScreen> {
                   ],
 
                   TextFormField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
+                    controller: _noWaController,
+                    keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(Icons.email_outlined),
+                      labelText: 'Nomor WhatsApp',
+                      hintText: 'Contoh: 081234567890',
+                      prefixIcon: Icon(Icons.phone_outlined),
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
-                        return 'Email wajib diisi';
+                        return 'Nomor WhatsApp wajib diisi';
                       }
-                      if (!RegExp(
-                        r'^[^@]+@[^@]+\.[^@]+$',
-                      ).hasMatch(value.trim())) {
-                        return 'Format email tidak valid';
+                      if (!RegExp(r'^[0-9]{10,15}$').hasMatch(value.trim())) {
+                        return 'Nomor WhatsApp harus 10–15 digit';
                       }
                       return null;
                     },

@@ -11,7 +11,10 @@ class PenjualanController extends Controller
     public function index()
     {
         return response()->json(
-            Penjualan::with('detailPenjualan.produk')->get()
+            Penjualan::with([
+                'detailPenjualan.produk',
+                'pesanan',
+            ])->get()
         );
     }
 
@@ -33,7 +36,10 @@ class PenjualanController extends Controller
 
     public function show(Penjualan $penjualan)
     {
-        $penjualan->load('detailPenjualan.produk');
+        $penjualan->load([
+            'detailPenjualan.produk',
+            'pesanan',
+        ]);
 
         return response()->json($penjualan);
     }
@@ -50,7 +56,7 @@ class PenjualanController extends Controller
 
         return response()->json([
             'message' => 'Penjualan berhasil diperbarui',
-            'data' => $penjualan,
+            'data' => $penjualan->fresh()->load('pesanan'),
         ]);
     }
 

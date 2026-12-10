@@ -14,6 +14,7 @@ class Pengeluaran extends Model
 
     protected $fillable = [
         'id_penjualan',
+        'nama_pengeluaran',
         'kategori',
         'tanggal_pengeluaran',
         'total_jumlah',

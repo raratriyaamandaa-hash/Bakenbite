@@ -9,6 +9,7 @@ import 'dashboard_screen.dart';
 import 'history_screen.dart';
 import 'produk_screen.dart';
 import 'report_screen.dart';
+import 'admin_orders_screen.dart';
 
 /// Bingkai utama: 4 menu (Dashboard, Riwayat, Produk, Laporan)
 /// dan tombol tambah untuk mencatat penjualan / pengeluaran / produk.
@@ -25,6 +26,7 @@ class _HomeShellState extends State<HomeShell> {
   final _screens = const [
     DashboardScreen(),
     HistoryScreen(),
+    AdminOrdersScreen(),
     ProdukScreen(),
     ReportScreen(),
   ];
@@ -127,6 +129,11 @@ class _HomeShellState extends State<HomeShell> {
             icon: Icon(Icons.receipt_long_outlined),
             activeIcon: Icon(Icons.receipt_long),
             label: 'Riwayat',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.shopping_bag_outlined),
+            activeIcon: Icon(Icons.shopping_bag),
+            label: 'Pesanan',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.cookie_outlined),

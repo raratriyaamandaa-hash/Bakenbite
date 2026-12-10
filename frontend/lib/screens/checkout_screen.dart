@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../services/auth_service.dart';
 import 'customer_auth_screen.dart';
+import '../services/api_service.dart';
 
 class CheckoutScreen extends StatefulWidget {
   final List<Produk> produk;
@@ -24,13 +25,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _alamatController = TextEditingController();
   final _catatanController = TextEditingController();
 
-  String _metodePengiriman = 'Diantar';
+  final String _metodePengiriman = 'Ambil di Toko';
   String _metodePembayaran = 'QRIS';
 
   DateTime? _tanggalPesanan;
   TimeOfDay? _waktuPesanan;
-
-  bool _ongkirDikonfirmasi = false;
 
   @override
   void initState() {
@@ -58,12 +57,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         }
       }
 
+      // Ambil data pelanggan dari sesi login
       final nama = await AuthService.ambilNama();
+      final noWa = await AuthService.ambilNoWa();
 
       if (!mounted) return;
 
+      // Isi otomatis nama pelanggan
       if (nama != null && nama.isNotEmpty) {
         _namaController.text = nama;
+      }
+
+      // Isi otomatis nomor WhatsApp pelanggan
+      if (noWa != null && noWa.isNotEmpty) {
+        _teleponController.text = noWa;
       }
     });
   }
@@ -77,24 +84,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     return total;
-  }
-
-  // Ongkir final belum dihitung otomatis.
-  // Untuk pengantaran, admin perlu mengonfirmasi alamat pelanggan.
-  double get _ongkir => 0;
-
-  double get _totalPembayaran => _totalHarga + _ongkir;
-
-  String get _statusOngkir {
-    if (_metodePengiriman == 'Ambil di toko') {
-      return 'Tidak ada biaya pengiriman';
-    }
-
-    if (_ongkirDikonfirmasi) {
-      return 'Ongkir dikonfirmasi admin';
-    }
-
-    return 'Menunggu konfirmasi admin';
   }
 
   @override
@@ -157,10 +146,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return '${tanggal.day} ${bulan[tanggal.month - 1]} ${tanggal.year}';
   }
 
-  void _buatPesanan() {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+  bool _sedangMengirim = false;
+
+  Future<void> _buatPesanan() async {
+    if (_sedangMengirim) return;
+
+    if (!_formKey.currentState!.validate()) return;
 
     if (_tanggalPesanan == null || _waktuPesanan == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -171,15 +162,64 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _metodePengiriman == 'Diantar'
-              ? 'Data checkout berhasil divalidasi. Ongkir menunggu konfirmasi admin.'
-              : 'Data checkout berhasil divalidasi.',
-        ),
-      ),
+    final jadwal = DateTime(
+      _tanggalPesanan!.year,
+      _tanggalPesanan!.month,
+      _tanggalPesanan!.day,
+      _waktuPesanan!.hour,
+      _waktuPesanan!.minute,
     );
+
+    final items = widget.cart.entries
+        .where((entry) => entry.value > 0)
+        .map((entry) => {'id_produk': entry.key, 'jumlah': entry.value})
+        .toList();
+
+    final body = {
+      'nama_pemesan': _namaController.text.trim(),
+      'no_wa': _teleponController.text.trim(),
+      'pengambilan': _metodePengiriman == 'GoSend' ? 'diantar' : 'ambil',
+      'alamat': _metodePengiriman == 'GoSend'
+          ? _alamatController.text.trim()
+          : null,
+      'jadwal': jadwal.toIso8601String(),
+      'metode_bayar': switch (_metodePembayaran) {
+        'QRIS' => 'qris',
+        'Transfer Bank' => 'transfer',
+        _ => 'tunai',
+      },
+      'catatan': _catatanController.text.trim().isEmpty
+          ? null
+          : _catatanController.text.trim(),
+      'items': items,
+    };
+
+    setState(() => _sedangMengirim = true);
+
+    try {
+      final response = await ApiService.buatPesanan(body);
+
+      if (!mounted) return;
+
+      final data = response['data'];
+      final idPesanan = data?['id_pesanan'];
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Pesanan #$idPesanan berhasil dibuat!')),
+      );
+
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _sedangMengirim = false);
+      }
+    }
   }
 
   Widget _judulBagian(String judul) {
@@ -296,19 +336,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   groupValue: _metodePengiriman,
                   onChanged: (value) {
                     if (value == null) return;
-
-                    setState(() {
-                      _metodePengiriman = value;
-                      _ongkirDikonfirmasi = false;
-                    });
                   },
                   child: Column(
                     children: [
                       RadioListTile<String>(
-                        value: 'Diantar',
-                        title: const Text('Diantar'),
+                        value: 'GoSend',
+                        title: const Text('GoSend'),
                         subtitle: const Text(
-                          'Pesanan dikirim ke alamat pelanggan',
+                          'Pesanan dikirim menggunakan layanan GoSend',
                         ),
                         secondary: const Icon(Icons.delivery_dining),
                         activeColor: AppColors.coklatTua,
@@ -318,7 +353,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         value: 'Ambil di toko',
                         title: const Text('Ambil di toko'),
                         subtitle: const Text(
-                          'Pelanggan mengambil pesanan langsung',
+                          'Pelanggan mengambil pesanan langsung di toko',
                         ),
                         secondary: const Icon(Icons.storefront_outlined),
                         activeColor: AppColors.coklatTua,
@@ -328,7 +363,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               ),
 
-              if (_metodePengiriman == 'Diantar') ...[
+              if (_metodePengiriman == 'GoSend') ...[
                 const SizedBox(height: 16),
 
                 TextFormField(
@@ -341,7 +376,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     alignLabelWithHint: true,
                   ),
                   validator: (value) {
-                    if (_metodePengiriman == 'Diantar' &&
+                    if (_metodePengiriman == 'GoSend' &&
                         (value == null || value.trim().isEmpty)) {
                       return 'Alamat pengiriman wajib diisi';
                     }
@@ -369,7 +404,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           Icon(Icons.info_outline, color: AppColors.coklatTua),
                           SizedBox(width: 8),
                           Text(
-                            'Informasi ongkir',
+                            'Informasi pengiriman',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: AppColors.coklatTua,
@@ -379,10 +414,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                       SizedBox(height: 8),
                       Text(
-                        'Pengantaran dalam radius maksimal 3 km '
-                        'gratis ongkir. Untuk alamat di luar radius '
-                        'tersebut, biaya pengiriman akan ditentukan '
-                        'oleh admin berdasarkan alamat tujuan.',
+                        'Biaya pengiriman GoSend tidak termasuk dalam total '
+                        'pembayaran produk. Admin akan menghubungi pelanggan '
+                        'melalui WhatsApp untuk mengonfirmasi ongkir dan '
+                        'pengaturan kurir.',
                       ),
                     ],
                   ),
@@ -512,41 +547,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
                       const Divider(),
 
-                      _ringkasanBaris('Subtotal', formatRupiah(_totalHarga)),
-
                       _ringkasanBaris(
-                        'Biaya pengiriman',
-                        _metodePengiriman == 'Ambil di toko'
-                            ? 'Rp0'
-                            : 'Menunggu konfirmasi',
+                        'Subtotal produk',
+                        formatRupiah(_totalHarga),
                       ),
-
-                      if (_metodePengiriman == 'Diantar')
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            _statusOngkir,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.coklatTua,
-                            ),
-                          ),
-                        ),
 
                       const Divider(),
 
                       _ringkasanBaris(
-                        'Total sementara',
-                        formatRupiah(_totalPembayaran),
+                        'Total pembayaran',
+                        formatRupiah(_totalHarga),
                         tebal: true,
                       ),
 
-                      if (_metodePengiriman == 'Diantar')
+                      if (_metodePengiriman == 'GoSend')
                         const Padding(
-                          padding: EdgeInsets.only(top: 8),
+                          padding: EdgeInsets.only(top: 10),
                           child: Text(
-                            'Total akhir akan diperbarui setelah '
-                            'admin mengonfirmasi biaya pengiriman.',
+                            'Ongkir GoSend dikonfirmasi secara terpisah melalui WhatsApp '
+                            'dan tidak termasuk dalam total pembayaran ini.',
                             style: TextStyle(fontSize: 12),
                           ),
                         ),
@@ -560,10 +579,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _buatPesanan,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 14),
-                    child: Text('Buat Pesanan'),
+                  onPressed: _sedangMengirim ? null : _buatPesanan,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: _sedangMengirim
+                        ? const CircularProgressIndicator(color: Colors.white)
+                        : const Text('Buat Pesanan'),
                   ),
                 ),
               ),

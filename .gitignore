@@ -88,3 +88,16 @@ backend/database/*.sqlite
 # IDE files
 .idea/
 .vscode/
+
+# Backup dan salinan project
+bakenbite-backend/
+*.bak
+*_backup.*
+bakenbite_backup_*.sql
+
+# Flutter generated files untuk semua aplikasi
+**/.dart_tool/
+**/build/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies/
+**/ephemeral/

@@ -11,48 +11,51 @@ class PengeluaranController extends Controller
     public function index()
     {
         return response()->json(
-            Pengeluaran::with('penjualan')->get()
+            Pengeluaran::with('penjualan')
+                ->orderByDesc('tanggal_pengeluaran')
+                ->orderByDesc('id_pengeluaran')
+                ->get()
         );
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'id_penjualan' => 'required|exists:penjualan,id_penjualan',
-            'kategori' => 'required|string|max:255',
+            'id_penjualan' => 'nullable|exists:penjualan,id_penjualan',
+            'nama_pengeluaran' => 'required|string|max:255',
+            'kategori' => 'required|string|max:100',
             'tanggal_pengeluaran' => 'required|date',
-            'total_jumlah' => 'required|numeric|min:0',
+            'total_jumlah' => 'required|numeric|min:0.01',
         ]);
 
         $pengeluaran = Pengeluaran::create($validated);
 
         return response()->json([
-            'message' => 'Pengeluaran berhasil ditambahkan',
+            'message' => 'Pengeluaran berhasil ditambahkan.',
             'data' => $pengeluaran->load('penjualan'),
         ], 201);
     }
 
     public function show(Pengeluaran $pengeluaran)
     {
-        return response()->json(
-            $pengeluaran->load('penjualan')
-        );
+        return response()->json($pengeluaran->load('penjualan'));
     }
 
     public function update(Request $request, Pengeluaran $pengeluaran)
     {
         $validated = $request->validate([
-            'id_penjualan' => 'required|exists:penjualan,id_penjualan',
-            'kategori' => 'required|string|max:255',
+            'id_penjualan' => 'nullable|exists:penjualan,id_penjualan',
+            'nama_pengeluaran' => 'required|string|max:255',
+            'kategori' => 'required|string|max:100',
             'tanggal_pengeluaran' => 'required|date',
-            'total_jumlah' => 'required|numeric|min:0',
+            'total_jumlah' => 'required|numeric|min:0.01',
         ]);
 
         $pengeluaran->update($validated);
 
         return response()->json([
-            'message' => 'Pengeluaran berhasil diperbarui',
-            'data' => $pengeluaran->load('penjualan'),
+            'message' => 'Pengeluaran berhasil diperbarui.',
+            'data' => $pengeluaran->fresh()->load('penjualan'),
         ]);
     }
 
@@ -61,7 +64,7 @@ class PengeluaranController extends Controller
         $pengeluaran->delete();
 
         return response()->json([
-            'message' => 'Pengeluaran berhasil dihapus',
+            'message' => 'Pengeluaran berhasil dihapus.',
         ]);
     }
 }

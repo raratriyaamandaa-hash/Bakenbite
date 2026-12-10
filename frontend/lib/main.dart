@@ -5,10 +5,14 @@ import 'package:provider/provider.dart';
 import 'providers/finance_provider.dart';
 import 'theme/app_theme.dart';
 import 'screens/customer_home_screen.dart';
+import 'services/api_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   await initializeDateFormatting('id_ID', null);
+  await ApiService.restoreToken();
+
   runApp(const BakeNBiteApp());
 }
 

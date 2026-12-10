@@ -3,73 +3,90 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Models\Pelanggan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+
 class PelangganController extends Controller
 {
-    // Registrasi pelanggan
+    private function normalisasiWa(Request $request): void
+    {
+        // Simpan hanya angka, supaya "0812-3456 789" dan "08123456789" dianggap sama.
+        $request->merge([
+            'no_wa' => preg_replace('/\D+/', '', (string) $request->input('no_wa')),
+        ]);
+    }
+
+    private function balasan(Pelanggan $pelanggan, string $pesan, int $status = 200)
+    {
+        $token = $pelanggan->createToken('bakenbite-pelanggan')->plainTextToken;
+
+        return response()->json([
+            'message' => $pesan,
+            'token' => $token,
+            'role' => 'pelanggan',
+            'pelanggan' => $this->data($pelanggan),
+        ], $status);
+    }
+
+    private function data(Pelanggan $p): array
+    {
+        return [
+            'id_pelanggan' => $p->id_pelanggan,
+            'nama' => $p->nama,
+            'no_wa' => $p->no_wa,
+        ];
+    }
+
     public function register(Request $request)
     {
+        $this->normalisasiWa($request);
+
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
-            'password' => 'required|string|min:8',
+            'nama' => 'required|string|max:100',
+            'no_wa' => 'required|string|min:9|max:16|unique:pelanggan,no_wa',
+            'password' => 'required|string|min:6',
+        ], [
+            'no_wa.unique' => 'Nomor WhatsApp ini sudah terdaftar. Silakan masuk.',
+            'no_wa.min' => 'Nomor WhatsApp tidak valid.',
+            'password.min' => 'Password minimal 6 karakter.',
         ]);
 
-        $pelanggan = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
+        $pelanggan = Pelanggan::create([
+            'nama' => $validated['nama'],
+            'no_wa' => $validated['no_wa'],
             'password' => Hash::make($validated['password']),
         ]);
 
-        $token = $pelanggan->createToken('bakenbite-pelanggan')->plainTextToken;
-
-        return response()->json([
-            'message' => 'Registrasi berhasil',
-            'token' => $token,
-            'pelanggan' => [
-                'id' => $pelanggan->id,
-                'name' => $pelanggan->name,
-                'email' => $pelanggan->email,
-            ],
-        ], 201);
+        return $this->balasan($pelanggan, 'Pendaftaran berhasil', 201);
     }
 
-    // Login pelanggan
     public function login(Request $request)
     {
+        $this->normalisasiWa($request);
+
         $request->validate([
-            'email' => 'required|email',
+            'no_wa' => 'required|string',
             'password' => 'required|string',
         ]);
 
-        $pelanggan = User::where('email', $request->email)->first();
+        $pelanggan = Pelanggan::where('no_wa', $request->no_wa)->first();
 
-        if (
-            !$pelanggan ||
-            !Hash::check($request->password, $pelanggan->password)
-        ) {
+        if (!$pelanggan || !Hash::check($request->password, $pelanggan->password)) {
             return response()->json([
-                'message' => 'Email atau password salah',
+                'message' => 'Nomor WhatsApp atau password salah',
             ], 401);
         }
 
-        $token = $pelanggan->createToken('bakenbite-pelanggan')->plainTextToken;
-
-        return response()->json([
-            'message' => 'Login berhasil',
-            'token' => $token,
-            'pelanggan' => [
-                'id' => $pelanggan->id,
-                'name' => $pelanggan->name,
-                'email' => $pelanggan->email,
-            ],
-        ]);
+        return $this->balasan($pelanggan, 'Login berhasil');
     }
 
-    // Logout pelanggan
-    public function logout(Request $request)
+    public function me(Request $request)
+    {
+        return response()->json($this->data($request->user()));
+    }
+
+        public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();
 

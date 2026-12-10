@@ -6,6 +6,8 @@ import '../providers/finance_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import 'checkout_screen.dart';
+import 'customer_orders_screen.dart';
+import 'customer_profile_screen.dart';
 
 class CustomerHomeScreen extends StatefulWidget {
   const CustomerHomeScreen({super.key});
@@ -45,8 +47,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     });
   }
 
-  void _bukaKeranjang(List<Produk> produk) {
-    showModalBottomSheet(
+  Future<void> _bukaKeranjang(List<Produk> produk) async {
+    await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.putih,
@@ -151,10 +153,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                       child: ElevatedButton(
                         onPressed: produkKeranjang.isEmpty
                             ? null
-                            : () {
+                            : () async {
                                 Navigator.pop(context);
 
-                                Navigator.push(
+                                final berhasil = await Navigator.push<bool>(
                                   this.context,
                                   MaterialPageRoute(
                                     builder: (context) => CheckoutScreen(
@@ -163,6 +165,12 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                     ),
                                   ),
                                 );
+
+                                if (berhasil == true && mounted) {
+                                  setState(() {
+                                    _cart.clear();
+                                  });
+                                }
                               },
                         child: const Text('Lanjutkan'),
                       ),
@@ -226,7 +234,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        context.read<FinanceProvider>().loadAll();
+        context.read<FinanceProvider>().loadProduk();
       }
     });
   }
@@ -250,8 +258,34 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               ),
             ),
             actions: [
+              // Riwayat pesanan pelanggan
               IconButton(
-                onPressed: () {},
+                tooltip: 'Pesanan Saya',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CustomerOrdersScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(
+                  Icons.receipt_long,
+                  color: AppColors.coklatTua,
+                ),
+              ),
+
+              // Profil pelanggan
+              IconButton(
+                tooltip: 'Profil Saya',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CustomerProfileScreen(),
+                    ),
+                  );
+                },
                 icon: const Icon(
                   Icons.person_outline,
                   color: AppColors.coklatTua,
@@ -260,7 +294,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             ],
           ),
           body: RefreshIndicator(
-            onRefresh: () => fin.loadAll(),
+            onRefresh: () => fin.loadProduk(),
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
               children: [
@@ -333,7 +367,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     children: [
                       Text(fin.error!),
                       TextButton(
-                        onPressed: () => fin.loadAll(),
+                        onPressed: () => fin.loadProduk(),
                         child: const Text('Coba lagi'),
                       ),
                     ],

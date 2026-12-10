@@ -30,35 +30,64 @@ class FinanceProvider extends ChangeNotifier {
         ApiService.getPengeluaran(),
       ]);
 
-      _produk = r[0]
-          .whereType<Map>()
-          .map((e) => Produk.fromJson(Map<String, dynamic>.from(e)))
-          .toList()
-        ..sort((a, b) => a.nama.toLowerCase().compareTo(b.nama.toLowerCase()));
+      _produk =
+          r[0]
+              .whereType<Map>()
+              .map((e) => Produk.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+            ..sort(
+              (a, b) => a.nama.toLowerCase().compareTo(b.nama.toLowerCase()),
+            );
 
-      _sales = r[1]
-          .whereType<Map>()
-          .map((e) => Sale.fromJson(Map<String, dynamic>.from(e)))
-          .toList()
-        ..sort((a, b) {
-          final c = b.tanggal.compareTo(a.tanggal);
-          return c != 0 ? c : b.id.compareTo(a.id);
-        });
+      _sales =
+          r[1]
+              .whereType<Map>()
+              .map((e) => Sale.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+            ..sort((a, b) {
+              final c = b.tanggal.compareTo(a.tanggal);
+              return c != 0 ? c : b.id.compareTo(a.id);
+            });
 
-      _expenses = r[2]
-          .whereType<Map>()
-          .map((e) => Expense.fromJson(Map<String, dynamic>.from(e)))
-          .toList()
-        ..sort((a, b) {
-          final c = b.tanggal.compareTo(a.tanggal);
-          return c != 0 ? c : b.id.compareTo(a.id);
-        });
+      _expenses =
+          r[2]
+              .whereType<Map>()
+              .map((e) => Expense.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+            ..sort((a, b) {
+              final c = b.tanggal.compareTo(a.tanggal);
+              return c != 0 ? c : b.id.compareTo(a.id);
+            });
     } catch (e) {
       error = describeError(e);
     }
 
     isLoading = false;
     notifyListeners();
+  }
+
+  Future<void> loadProduk() async {
+    isLoading = true;
+    error = null;
+    notifyListeners();
+
+    try {
+      final r = await ApiService.getProduk();
+
+      _produk =
+          r
+              .whereType<Map>()
+              .map((e) => Produk.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+            ..sort(
+              (a, b) => a.nama.toLowerCase().compareTo(b.nama.toLowerCase()),
+            );
+    } catch (e) {
+      error = describeError(e);
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
 
   // ---------------------------------------------------------
@@ -82,22 +111,26 @@ class FinanceProvider extends ChangeNotifier {
   /// Gabungan penjualan + pengeluaran, terbaru di atas.
   List<Txn> get transactions {
     final list = <Txn>[
-      ..._sales.map((s) => Txn(
-            isIncome: true,
-            id: s.id,
-            date: s.tanggal,
-            title: s.pelanggan.isNotEmpty ? s.pelanggan : 'Penjualan',
-            subtitle: s.ringkasanProduk,
-            amount: s.total,
-          )),
-      ..._expenses.map((e) => Txn(
-            isIncome: false,
-            id: e.id,
-            date: e.tanggal,
-            title: e.kategori,
-            subtitle: 'Pengeluaran',
-            amount: e.total,
-          )),
+      ..._sales.map(
+        (s) => Txn(
+          isIncome: true,
+          id: s.id,
+          date: s.tanggal,
+          title: s.pelanggan.isNotEmpty ? s.pelanggan : 'Penjualan',
+          subtitle: s.ringkasanProduk,
+          amount: s.total,
+        ),
+      ),
+      ..._expenses.map(
+        (e) => Txn(
+          isIncome: false,
+          id: e.id,
+          date: e.tanggal,
+          title: e.kategori,
+          subtitle: 'Pengeluaran',
+          amount: e.total,
+        ),
+      ),
     ];
     list.sort((a, b) {
       final c = b.date.compareTo(a.date);
@@ -197,7 +230,8 @@ class FinanceProvider extends ChangeNotifier {
     final saleId = latestSaleId;
     if (saleId == null) {
       throw ApiException(
-          'Catat minimal satu penjualan dulu sebelum mencatat pengeluaran.');
+        'Catat minimal satu penjualan dulu sebelum mencatat pengeluaran.',
+      );
     }
 
     await ApiService.tambahPengeluaran(
